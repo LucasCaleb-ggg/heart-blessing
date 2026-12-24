@@ -27,39 +27,43 @@
   }
   canvas#stage{position:fixed;inset:0;display:block;}
 
-  /* 文案层 */
-  .layer{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    padding:max(24px,4vw) max(16px,5vw);pointer-events:none;z-index:2;}
+  /* 顶部文案层 */
+  .layer{position:fixed;left:0;right:0;top:0;display:flex;flex-direction:column;align-items:center;
+    padding:calc(clamp(56px,13vh,140px) + env(safe-area-inset-top,0px)) max(16px,5vw) 0;
+    pointer-events:none;z-index:2;}
   .title{
-    font-size:clamp(2.1rem,9vw,4.2rem);
-    font-weight:700;letter-spacing:.12em;
+    font-size:clamp(2rem,8vw,3.6rem);
+    font-weight:700;letter-spacing:.18em;
     color:#fff;opacity:0;transform:translateY(14px);
     transition:opacity .9s ease,transform .9s ease;
-    text-shadow:0 0 18px rgba(255,92,138,.55),0 2px 6px rgba(0,0,0,.35);
+    text-shadow:0 0 18px rgba(255,92,138,.55),0 2px 6px rgba(255,60,110,.35);
   }
   .subtitle{
-    margin-top:.9em;font-size:clamp(.95rem,4vw,1.35rem);
-    letter-spacing:.28em;color:var(--ink-dim);
+    margin-top:.7em;font-size:clamp(.9rem,3.6vw,1.2rem);
+    letter-spacing:.24em;color:var(--ink-dim);
     opacity:0;transform:translateY(10px);
     transition:opacity 1s ease .35s,transform 1s ease .35s;
   }
+  /* 祝福语：放在爱心下方固定区域，不再和标题重叠 */
   .bless{
-    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    padding:0 max(20px,6vw);
+    position:fixed;left:0;right:0;top:72%;
+    transform:translateY(-50%);
+    display:flex;justify-content:center;
+    padding:0 max(14px,5vw);
+    z-index:2;
   }
   .bless .line{
-    font-size:clamp(1.5rem,6.4vw,2.7rem);
-    line-height:1.55;letter-spacing:.14em;font-weight:600;
-    color:var(--ink);text-align:center;
+    font-size:clamp(1.35rem,5.6vw,2.4rem);
+    line-height:1.5;letter-spacing:.1em;font-weight:600;
+    color:var(--ink);text-align:center;white-space:nowrap;
     text-shadow:0 0 22px rgba(255,92,138,.45),0 2px 5px rgba(0,0,0,.4);
-    opacity:0;transform:translateY(16px) scale(.97);
+    opacity:0;transform:translateY(14px) scale(.97);
     transition:opacity .55s cubic-bezier(.22,.9,.35,1),transform .55s cubic-bezier(.22,.9,.35,1);
-    max-width:14em;
   }
   .bless .line.show{opacity:1;transform:translateY(0) scale(1);}
   .bless .line .dot{
-    display:inline-block;margin-top:.15em;font-size:.72em;color:var(--rose-light);
-    letter-spacing:.3em;opacity:.9;
+    display:inline-block;margin-left:.35em;font-size:.75em;color:var(--rose-light);
+    opacity:.95;
   }
   .hint{
     position:fixed;left:0;right:0;bottom:calc(18px + env(safe-area-inset-bottom,0px));
@@ -76,6 +80,15 @@
   }
   @keyframes pulse{0%,100%{transform:scale(.7);opacity:.5}50%{transform:scale(1.25);opacity:1}}
   body.ready .title,body.ready .subtitle,body.ready .hint{opacity:1;transform:translateY(0);}
+  /* 矮屏（横屏/小屏）：收紧排版 */
+  @media (max-height:520px){
+    .layer{padding-top:calc(16px + env(safe-area-inset-top,0px));}
+    .title{font-size:clamp(1.4rem,5vh,2.2rem);}
+    .subtitle{font-size:clamp(.72rem,2.4vh,.95rem);margin-top:.35em;}
+    .bless{top:80%;}
+    .bless .line{font-size:clamp(1.05rem,4.4vh,1.7rem);}
+    .hint{bottom:calc(6px + env(safe-area-inset-bottom,0px));}
+  }
   @media (prefers-reduced-motion:reduce){
     .title,.subtitle,.hint{transition:none}
   }
@@ -253,13 +266,23 @@
   var heartImpulse = 0;
   var t0 = performance.now();
 
+  /* 大爱心在屏幕上的几何位置和大小：宽度上限 W*0.6，高度上限 H*0.27 */
+  function heartGeometry(){
+    var s = Math.min(W * 0.019, H * 0.0108);
+    s = Math.max(3.2, s);
+    return { x: W / 2, y: H * 0.455, s: s };
+  }
+
   function frame(now){
     var t = (now - t0) / 1000;
     ctx.clearRect(0, 0, W, H);
 
+    var hg0 = heartGeometry();
+    var hx = hg0.x, hy = hg0.y, hs = hg0.s;
+
     /* 背景呼吸光晕 */
     var bgA = 0.30 + 0.08 * Math.sin(t * 0.5);
-    var rg = ctx.createRadialGradient(W/2, H*0.42, 0, W/2, H*0.42, Math.max(W, H) * 0.75);
+    var rg = ctx.createRadialGradient(hx, hy, 0, hx, hy, Math.max(W, H) * 0.75);
     rg.addColorStop(0, 'rgba(255,92,138,' + bgA.toFixed(3) + ')');
     rg.addColorStop(0.55, 'rgba(200,29,78,0.10)');
     rg.addColorStop(1, 'rgba(0,0,0,0)');
@@ -317,29 +340,28 @@
     ctx.globalAlpha = 1;
 
     /* 中央大爱心：心跳缩放 + 点击脉冲 */
-    var hx = W / 2, hy = H * 0.40;
-    var beat = 1 + 0.055 * Math.sin(t * Math.PI * 2.4 * 0.5);
+    var beat = 1 + 0.05 * Math.sin(t * Math.PI * 2.4 * 0.5);
     heartImpulse *= 0.92;
-    var sc = (Math.min(W, H) * 0.135) * beat * (1 + heartImpulse * 0.10);
+    var sc = hs * beat * (1 + heartImpulse * 0.10);
 
     ctx.save();
     ctx.shadowColor = 'rgba(255,92,138,0.85)';
-    ctx.shadowBlur = 26 + 18 * beat;
-    var hg = ctx.createLinearGradient(hx, hy - sc * 0.9, hx, hy + sc * 0.9);
-    hg.addColorStop(0, '#ff8fb0');
-    hg.addColorStop(0.5, '#ff5c8a');
+    ctx.shadowBlur = 14 + 12 * beat;
+    var hg = ctx.createLinearGradient(hx, hy - sc * 12, hx, hy + sc * 17);
+    hg.addColorStop(0, '#ff9cbb');
+    hg.addColorStop(0.45, '#ff5c8a');
     hg.addColorStop(1, '#c81d4e');
-    heartPath(ctx, hx, hy - sc * 0.05, sc * 0.62);
+    heartPath(ctx, hx, hy, sc);
     ctx.fillStyle = hg;
     ctx.fill();
     ctx.restore();
 
     /* 高光 */
     ctx.save();
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = 0.5;
     ctx.fillStyle = '#fff';
     ctx.beginPath();
-    ctx.ellipse(hx - sc * 0.42, hy - sc * 0.55, sc * 0.16, sc * 0.09, -0.6, 0, Math.PI * 2);
+    ctx.ellipse(hx - sc * 7.4, hy - sc * 8.4, sc * 2.3, sc * 1.25, -0.6, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
